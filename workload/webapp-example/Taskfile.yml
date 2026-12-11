@@ -2,20 +2,6 @@
 
 version: '3'
 
-includes:
-  git: 
-    taskfile: ../taskfiles/git.yml
-    optional: true
-  tools: 
-    taskfile: ../taskfiles/tools.yml
-    optional: true
-  kubernetes: 
-    taskfile: ../taskfiles/kubernetes.yml
-    optional: true
-  docker: 
-    taskfile: ../taskfiles/docker.yml
-    optional: true
-
 tasks:
   default:
     internal: false
@@ -30,9 +16,12 @@ tasks:
       - kubens webapp-deployment
 
   02-create-secret:
-    desc: Create secret
+    desc: Create secret (SECRET required)
+    requires:
+      vars:
+        - SECRET
     cmds:
-      - kubectl create secret generic backend --from-literal=username=admin --from-literal=password=pass1234 -n webapp-deployment
+      - kubectl create secret generic backend --from-literal=username=admin --from-literal=password={{.SECRET}} -n webapp-deployment
 
   02-deployment-backend:
     desc: Create backend
