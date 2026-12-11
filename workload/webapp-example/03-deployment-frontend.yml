@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webapp-frontend
+  namespace: webapp-deployment
+  labels:
+    app: webapp
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: webapp
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+
+  template:
+    metadata:
+      labels:
+        app: webapp
+
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull
+
+      # Spread replicas across availability zones
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: webapp
+
+      containers:
+        - name: webapp-frontend
+          image: ghcr.io/loizbi/webapp:2.6
+          imagePullPolicy: Always
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+
+          env:
+            - name: TZ
+              value: "Europe/Nicosia"
+
+            - name: DB_HOST
+              value: "webapp-backend-rw"
+
+            - name: DB_PORT
+              value: "5432"
+
+            - name: DB_NAME
+              value: "webapp"
+
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: backend
+                  key: username
+
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backend
+                  key: password
+
+            - name: IMAGE
+              value: ghcr.io/loizbi/webapp:2.6
+
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+
+          resources:
+            requests:
+              memory: "128Mi"
+            limits:
+              cpu: "1"
+              memory: "256Mi"
+
+          startupProbe:
+            httpGet:
+              path: /ready.php
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+
+          readinessProbe:
+            httpGet:
+              path: /ready.php
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+
+          livenessProbe:
+            httpGet:
+              path: /ready.php
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12

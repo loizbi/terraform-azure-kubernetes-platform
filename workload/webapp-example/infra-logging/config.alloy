@@ -1,0 +1,120 @@
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+// Discover Kubernetes Pods across the cluster
+discovery.kubernetes "pods" {
+  role = "pod"
+}
+
+// Convert Kubernetes metadata into Loki labels
+discovery.relabel "kubernetes_logs" {
+  targets = discovery.kubernetes.pods.targets
+
+  // Namespace
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+
+  // Pod name
+  rule {
+    source_labels = ["__meta_kubernetes_pod_name"]
+    target_label  = "pod"
+  }
+
+  // Container name
+  rule {
+    source_labels = ["__meta_kubernetes_pod_container_name"]
+    target_label  = "container"
+  }
+
+  // Kubernetes node
+  rule {
+    source_labels = ["__meta_kubernetes_pod_node_name"]
+    target_label  = "node"
+  }
+
+  // Application label
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    target_label  = "app"
+  }
+
+  // Kubernetes workload/controller
+  rule {
+    source_labels = ["__meta_kubernetes_pod_controller_name"]
+    target_label  = "workload"
+  }
+
+  // Map application to service
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    target_label  = "service"
+  }
+
+  // Static labels
+  rule {
+    target_label = "job"
+    replacement  = "kubernetes"
+  }
+
+  rule {
+    target_label = "environment"
+    replacement  = "production"
+  }
+}
+
+// Collect Kubernetes container logs through the Kubernetes API
+loki.source.kubernetes "pods" {
+  targets = discovery.relabel.kubernetes_logs.output
+
+  forward_to = [
+    loki.process.kubernetes_logs.receiver,
+  ]
+}
+
+// Process and categorize logs
+loki.process "kubernetes_logs" {
+
+  // Parse Kubernetes Container Runtime Interface log format
+  stage.cri {}
+
+  // Add static labels
+  stage.static_labels {
+    values = {
+      cluster = "minikube",
+    }
+  }
+
+  // HTTP health checks / heartbeat
+  stage.match {
+    selector = `{job="kubernetes"} |= "/ready.php"`
+
+    stage.static_labels {
+      values = {
+        log_type = "healthcheck",
+        level    = "info",
+      }
+    }
+  }
+
+  // Forward to Grafana Cloud
+  forward_to = [
+    loki.write.grafana_cloud.receiver,
+  ]
+}
+
+// Send logs to Grafana Cloud Loki
+loki.write "grafana_cloud" {
+  endpoint {
+    url = "https://logs-prod-039.grafana.net/loki/api/v1/push"
+
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_LOKI_USERNAME")
+      password = sys.env("GRAFANA_CLOUD_LOKI_TOKEN")
+    }
+  }
+}

@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+includes:
+  git: 
+    taskfile: ../taskfiles/git.yml
+    optional: true
+  tools: 
+    taskfile: ../taskfiles/tools.yml
+    optional: true
+  kubernetes: 
+    taskfile: ../taskfiles/kubernetes.yml
+    optional: true
+  docker: 
+    taskfile: ../taskfiles/docker.yml
+    optional: true
+
+tasks:
+  default:
+    internal: false
+    desc: Webapp Tasks
+    cmds:
+      - task --list-all --sort none
+
+  01-namespace:
+    desc: Create namespace
+    cmds:
+      - kubectl apply -f 01-namespace.yml
+      - kubens webapp-deployment
+
+  02-create-secret:
+    desc: Create secret
+    cmds:
+      - kubectl create secret generic backend --from-literal=username=admin --from-literal=password=pass1234 -n webapp-deployment
+
+  02-deployment-backend:
+    desc: Create backend
+    cmds:
+      - kubectl apply -f 02-deployment-backend.yml
+
+  03-deployment-frontend:
+    desc: Create frontend
+    cmds:
+      - kubectl apply -f 03-deployment-frontend.yml
+
+  04-service-frontend:
+    desc: Create frontend service
+    cmds:
+      - kubectl apply -f 04-service-frontend.yml
