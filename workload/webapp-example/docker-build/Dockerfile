@@ -1,4 +1,3 @@
-
 FROM php:8.5-apache-trixie
 
 # Check installed PHP modules
@@ -13,6 +12,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY apache/000-default.conf /etc/apache2/sites-available/000-default.conf
+COPY php/php-logging.ini /usr/local/etc/php/conf.d/zz-logging.ini
 
 # Configure Apache
 RUN a2enmod rewrite headers \

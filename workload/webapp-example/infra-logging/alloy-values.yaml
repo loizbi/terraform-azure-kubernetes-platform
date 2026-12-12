@@ -1,7 +1,0 @@
-alloy:
-  configMap:
-    create: true
-
-  envFrom:
-    - secretRef:
-        name: grafana-cloud
