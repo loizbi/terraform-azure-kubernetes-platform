@@ -38,7 +38,7 @@ spec:
 
       containers:
         - name: webapp-frontend
-          image: ghcr.io/loizbi/webapp:2.6
+          image: ghcr.io/loizbi/webapp-example:3.1
           imagePullPolicy: Always
 
           ports:
