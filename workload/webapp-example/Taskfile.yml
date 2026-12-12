@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+tasks:
+  default:
+    internal: false
+    desc: Webapp Tasks
+    cmds:
+      - task --list-all --sort none
+
+  01-namespace:
+    desc: Create namespace
+    cmds:
+      - kubectl apply -f 01-namespace.yml
+      - kubens webapp-deployment
+
+  01a-create-secret:
+    desc: Create secret (SECRET required)
+    requires:
+      vars:
+        - SECRET
+    cmds:
+      - kubectl create secret generic backend --from-literal=username=admin --from-literal=password={{.SECRET}} -n webapp-deployment
+      - kubectl get secret backend -n webapp-deployment -o json | jq -r '.data | keys[]'
+  
+  01b-deploy-get-operator:
+    desc: Deploy operator
+    cmds:
+      - kubectl apply --server-side -f https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v1.30.2/cnpg-1.30.2.yaml
+      - kubectl get crd | grep postgresql.cnpg.io
+      - kubectl get deploy -n cnpg-system cnpg-controller-manager
+
+  02-deploy-get-backend:
+    desc: Deploy backend
+    cmds:
+      - kubectl apply -f 02-deploy-backend.yml
+      - kubectl rollout status deployment/webapp-backend
+      - kubectl exec -it webapp-backend-1 --  psql -h 127.0.0.1 -U admin -d webapp -W -c "SELECT version();"
+
+  03-deploy-frontend:
+    desc: Deploy frontend
+    cmds:
+      - kubectl apply -f 03-deploy-frontend.yml
+      - kubectl rollout status deployment/webapp-frontend
+
+  04-deploy-service:
+    desc: Deploy service
+    cmds:
+      - kubectl apply -f 04-deploy-service.yml
+      - kubens webapp-deployment
+      - kubectl get services -o wide
+

@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+tasks:
+  default:
+    internal: false
+    desc: Observability Tasks
+    cmds:
+      - task --list-all --sort none
+
+  01-namespace:
+    desc: Create namespace
+    cmds:
+      - kubectl create namespace grafana-alloy
+      - kubens grafana-alloy
+
+  02-create-grafana-cloud-secret:
+    desc: Create secret (GRAFANA_CLOUD_LOKI_USERNAME & GRAFANA_CLOUD_LOKI_TOKEN required)
+    requires:
+      vars:
+        - GRAFANA_CLOUD_LOKI_USERNAME
+        - GRAFANA_CLOUD_LOKI_TOKEN
+    cmds:
+      - kubens grafana-alloy # Safeguard
+      - kubectl create secret generic grafana-cloud --from-literal=GRAFANA_CLOUD_LOKI_USERNAME={{.GRAFANA_CLOUD_LOKI_USERNAME}} --from-literal=GRAFANA_CLOUD_LOKI_TOKEN={{.GRAFANA_CLOUD_LOKI_TOKEN}}
+      - kubectl get secret grafana-cloud -o json | jq -r '.data | keys[]'
+  
+  03-install-grafana-alloy:
+    desc: Install Grafana Alloy with Helm
+    cmds:
+      - kubens grafana-alloy # Safeguard
+      - helm repo add grafana https://grafana.github.io/helm-charts --force-update
+      - helm repo update
+      - helm upgrade -n grafana-alloy --install alloy grafana/alloy --values alloy-values.yaml --set-file alloy.configMap.content=config.alloy --rollback-on-failure --wait
