@@ -22,10 +22,11 @@ spec:
     metadata:
       labels:
         app: webapp
-
-    spec:
-      imagePullSecrets:
-        - name: ghcr-pull
+  
+    # For private registry authentication, uncomment the following lines and create a secret with your credentials
+    #spec:
+    #  imagePullSecrets:
+    #    - name: ghcr-pull
 
       # Spread replicas across availability zones
       topologySpreadConstraints:
