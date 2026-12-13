@@ -4,13 +4,13 @@ metadata:
   name: webapp-frontend
   namespace: webapp-deployment
   labels:
-    app: webapp
+    app: webapp-frontend
 spec:
   replicas: 2
 
   selector:
     matchLabels:
-      app: webapp
+      app: webapp-frontend
 
   strategy:
     type: RollingUpdate
@@ -21,7 +21,7 @@ spec:
   template:
     metadata:
       labels:
-        app: webapp
+        app: webapp-frontend
   
     # For private registry authentication, uncomment the following lines and create a secret with your credentials
     #spec:
