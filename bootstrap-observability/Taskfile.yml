@@ -12,7 +12,7 @@ tasks:
   01-namespace:
     desc: Create namespace
     cmds:
-      - kubectl create namespace grafana-alloy
+      - kubectl create namespace grafana-alloy --dry-run=client -o yaml | kubectl apply -f -
       - kubens grafana-alloy
 
   02-create-grafana-cloud-secret:
@@ -32,4 +32,4 @@ tasks:
       - kubens grafana-alloy # Safeguard
       - helm repo add grafana https://grafana.github.io/helm-charts --force-update
       - helm repo update
-      - helm upgrade -n grafana-alloy --install alloy grafana/alloy --values alloy-values.yaml --set-file alloy.configMap.content=config.alloy --rollback-on-failure --wait
+      - helm upgrade -n grafana-alloy --install alloy grafana/alloy --version 1.16.1 --values alloy-values.yaml --set-file alloy.configMap.content=config.alloy --rollback-on-failure --wait
