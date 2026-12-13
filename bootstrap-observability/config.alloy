@@ -4,55 +4,58 @@ logging {
   format = "logfmt"
 }
 
-// Discover Kubernetes Pods across the cluster
+// Discover Kubernetes Pods on this node
 discovery.kubernetes "pods" {
   role = "pod"
+
+  selectors {
+    role  = "pod"
+    field = "spec.nodeName=" + sys.env("NODE_NAME")
+  }
 }
 
 // Convert Kubernetes metadata into Loki labels
 discovery.relabel "kubernetes_logs" {
   targets = discovery.kubernetes.pods.targets
 
-  // Namespace
+  // CoreDNS, Calico, kube-proxy, and other system pods
   rule {
-    source_labels = ["__meta_kubernetes_namespace"]
-    target_label  = "namespace"
-  }
-
-  // Pod name
-  rule {
-    source_labels = ["__meta_kubernetes_pod_name"]
-    target_label  = "pod"
-  }
-
-  // Container name
-  rule {
-    source_labels = ["__meta_kubernetes_pod_container_name"]
-    target_label  = "container"
-  }
-
-  // Kubernetes node
-  rule {
-    source_labels = ["__meta_kubernetes_pod_node_name"]
-    target_label  = "node"
-  }
-
-  // Application label
-  rule {
-    source_labels = ["__meta_kubernetes_pod_label_app"]
-    target_label  = "app"
-  }
-
-  // Kubernetes workload/controller
-  rule {
-    source_labels = ["__meta_kubernetes_pod_controller_name"]
-    target_label  = "workload"
-  }
-
-  // Map application to service
-  rule {
-    source_labels = ["__meta_kubernetes_pod_label_app"]
+    source_labels = ["__meta_kubernetes_pod_label_k8s_app"]
+    regex         = "(.+)"
     target_label  = "service"
+    replacement   = "$1"
+  }
+
+  // Control-plane pods such as etcd and kube-apiserver
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_component"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
+  }
+
+  // Frontend and other app-labeled pods
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
+  }
+
+  // Apps using the Kubernetes recommended label
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
+  }
+
+ // Label CloudNativePG pods with their database cluster name
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_cnpg_io_cluster"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
   }
 
   // Static labels
@@ -63,7 +66,7 @@ discovery.relabel "kubernetes_logs" {
 
   rule {
     target_label = "environment"
-    replacement  = "production"
+    replacement  = "development"
   }
 }
 
@@ -85,13 +88,13 @@ loki.process "kubernetes_logs" {
   // Add static labels
   stage.static_labels {
     values = {
-      cluster = "k8s_cluster",
+      cluster = "minikube",
     }
   }
 
   // HTTP health checks / heartbeat
   stage.match {
-    selector = `{job="kubernetes", namespace="webapp-deployment", app="webapp"} |= "/ready.php"`
+    selector = `{job="kubernetes", namespace="webapp-deployment", service="webapp-frontend"} |= "/ready.php"`
 
     stage.static_labels {
       values = {
@@ -110,7 +113,7 @@ loki.process "kubernetes_logs" {
 // Send logs to Grafana Cloud Loki
 loki.write "grafana_cloud" {
   endpoint {
-    url = "https://logs-prod-039.grafana.net/loki/api/v1/push"
+    url = sys.env("GRAFANA_CLOUD_URL")
 
     basic_auth {
       username = sys.env("GRAFANA_CLOUD_LOKI_USERNAME")
