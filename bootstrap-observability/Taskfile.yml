@@ -18,7 +18,7 @@ tasks:
   02-create-secret:
     desc: Create secret
     cmds:
-      - kubectl apply -f 02-secret.yml
+      - kubectl create secret generic grafana-cloud --from-env-file=.grafana-cloud.env --dry-run=client -o yaml | kubectl apply -f -
       - kubens grafana-alloy
       - kubectl get secret grafana-cloud -o json | jq -r '.data | keys[]'
   
