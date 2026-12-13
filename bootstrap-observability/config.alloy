@@ -94,7 +94,7 @@ loki.process "kubernetes_logs" {
 
   // HTTP health checks / heartbeat
   stage.match {
-    selector = `{job="kubernetes", namespace="webapp-deployment", service="webapp"} |= "/ready.php"`
+    selector = `{job="kubernetes", namespace="webapp-deployment", service="webapp-frontend"} |= "/ready.php"`
 
     stage.static_labels {
       values = {
