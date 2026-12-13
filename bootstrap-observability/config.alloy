@@ -4,7 +4,7 @@ logging {
   format = "logfmt"
 }
 
-// Discover Kubernetes Pods across the cluster
+// Discover Kubernetes Pods on this node
 discovery.kubernetes "pods" {
   role = "pod"
 
@@ -18,28 +18,36 @@ discovery.kubernetes "pods" {
 discovery.relabel "kubernetes_logs" {
   targets = discovery.kubernetes.pods.targets
 
-  // Namespace
+  // CoreDNS, Calico, kube-proxy, and other system pods
   rule {
-    source_labels = ["__meta_kubernetes_namespace"]
-    target_label  = "namespace"
+    source_labels = ["__meta_kubernetes_pod_label_k8s_app"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
   }
 
-  // Container name
+  // Control-plane pods such as etcd and kube-apiserver
   rule {
-    source_labels = ["__meta_kubernetes_pod_container_name"]
-    target_label  = "container"
+    source_labels = ["__meta_kubernetes_pod_label_component"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
   }
 
-  // Kubernetes node
-  rule {
-    source_labels = ["__meta_kubernetes_pod_node_name"]
-    target_label  = "node"
-  }
-
-  // Map application to service
+  // Frontend and other app-labeled pods
   rule {
     source_labels = ["__meta_kubernetes_pod_label_app"]
+    regex         = "(.+)"
     target_label  = "service"
+    replacement   = "$1"
+  }
+
+  // Apps using the Kubernetes recommended label
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
   }
 
  // Label CloudNativePG pods with their database cluster name
@@ -96,8 +104,6 @@ loki.process "kubernetes_logs" {
     }
   }
 
-  
-
   // Forward to Grafana Cloud
   forward_to = [
     loki.write.grafana_cloud.receiver,
@@ -107,7 +113,7 @@ loki.process "kubernetes_logs" {
 // Send logs to Grafana Cloud Loki
 loki.write "grafana_cloud" {
   endpoint {
-    url = "https://logs-prod-039.grafana.net/loki/api/v1/push"
+    url = sys.env("GRAFANA_CLOUD_URL")
 
     basic_auth {
       username = sys.env("GRAFANA_CLOUD_LOKI_USERNAME")
