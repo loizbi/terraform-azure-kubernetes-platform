@@ -23,8 +23,9 @@ spec:
       labels:
         app: webapp-frontend
   
+    spec:
+
     # For private registry authentication, uncomment the following lines and create a secret with your credentials
-    #spec:
     #  imagePullSecrets:
     #    - name: ghcr-pull
 
