@@ -7,6 +7,11 @@ logging {
 // Discover Kubernetes Pods across the cluster
 discovery.kubernetes "pods" {
   role = "pod"
+
+  selectors {
+    role  = "pod"
+    field = "spec.nodeName=" + sys.env("NODE_NAME")
+  }
 }
 
 // Convert Kubernetes metadata into Loki labels
@@ -17,12 +22,6 @@ discovery.relabel "kubernetes_logs" {
   rule {
     source_labels = ["__meta_kubernetes_namespace"]
     target_label  = "namespace"
-  }
-
-  // Pod name
-  rule {
-    source_labels = ["__meta_kubernetes_pod_name"]
-    target_label  = "pod"
   }
 
   // Container name
@@ -37,22 +36,18 @@ discovery.relabel "kubernetes_logs" {
     target_label  = "node"
   }
 
-  // Application label
-  rule {
-    source_labels = ["__meta_kubernetes_pod_label_app"]
-    target_label  = "app"
-  }
-
-  // Kubernetes workload/controller
-  rule {
-    source_labels = ["__meta_kubernetes_pod_controller_name"]
-    target_label  = "workload"
-  }
-
   // Map application to service
   rule {
     source_labels = ["__meta_kubernetes_pod_label_app"]
     target_label  = "service"
+  }
+
+ // Label CloudNativePG pods with their database cluster name
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_cnpg_io_cluster"]
+    regex         = "(.+)"
+    target_label  = "service"
+    replacement   = "$1"
   }
 
   // Static labels
@@ -63,7 +58,7 @@ discovery.relabel "kubernetes_logs" {
 
   rule {
     target_label = "environment"
-    replacement  = "production"
+    replacement  = "development"
   }
 }
 
@@ -85,13 +80,13 @@ loki.process "kubernetes_logs" {
   // Add static labels
   stage.static_labels {
     values = {
-      cluster = "k8s_cluster",
+      cluster = "minikube",
     }
   }
 
   // HTTP health checks / heartbeat
   stage.match {
-    selector = `{job="kubernetes", namespace="webapp-deployment", app="webapp"} |= "/ready.php"`
+    selector = `{job="kubernetes", namespace="webapp-deployment", service="webapp"} |= "/ready.php"`
 
     stage.static_labels {
       values = {
@@ -100,6 +95,8 @@ loki.process "kubernetes_logs" {
       }
     }
   }
+
+  
 
   // Forward to Grafana Cloud
   forward_to = [
