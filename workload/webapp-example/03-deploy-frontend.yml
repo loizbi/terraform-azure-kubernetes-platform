@@ -35,7 +35,7 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
-              app: webapp
+              app: webapp-frontend
 
       containers:
         - name: webapp-frontend
@@ -73,7 +73,7 @@ spec:
                   key: password
 
             - name: IMAGE
-              value: ghcr.io/loizbi/webapp:2.6
+              value: webapp:3.1
 
             - name: NODE_NAME
               valueFrom:
