@@ -66,7 +66,7 @@ discovery.relabel "kubernetes_logs" {
 
   rule {
     target_label = "environment"
-    replacement  = "development"
+    replacement  = sys.env("ENVIRONMENT")
   }
 }
 
@@ -88,7 +88,7 @@ loki.process "kubernetes_logs" {
   // Add static labels
   stage.static_labels {
     values = {
-      cluster = "minikube",
+      cluster = sys.env("CLUSTER_NAME"),
     }
   }
 

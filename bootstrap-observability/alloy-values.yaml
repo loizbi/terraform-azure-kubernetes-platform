@@ -12,6 +12,12 @@ alloy:
         fieldRef:
           fieldPath: spec.nodeName
 
+    - name: CLUSTER_NAME
+      value: "minikube"
+
+    - name: ENVIRONMENT
+      value: "development"
+
   resources:
     requests:
       cpu: 100m
