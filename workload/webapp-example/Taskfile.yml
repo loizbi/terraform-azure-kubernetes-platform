@@ -35,7 +35,6 @@ tasks:
     desc: Deploy backend
     cmds:
       - kubectl apply -f 02-deploy-backend.yml
-      - kubectl rollout status deployment/webapp-backend
       - kubectl exec -it webapp-backend-1 --  psql -h 127.0.0.1 -U admin -d webapp -W -c "SELECT version();"
 
   03-deploy-frontend:
