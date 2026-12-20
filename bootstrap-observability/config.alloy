@@ -101,7 +101,6 @@ loki.process "kubernetes_logs" {
     stage.static_labels {
       values = {
         log_type = "healthcheck",
-        level    = "info",
       }
     }
   }
