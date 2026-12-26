@@ -45,3 +45,6 @@ terraform.rc
 
 # Ignore grafana-cloud env file 
 .grafana-cloud.env
+
+# Ignore cloudnative-pg env file 
+.cloudnative-pg.env

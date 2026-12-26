@@ -16,13 +16,10 @@ tasks:
       - kubens webapp-deployment
 
   01a-create-secret:
-    desc: Create secret (SECRET required)
-    requires:
-      vars:
-        - SECRET
+    desc: Create secret
     cmds:
-      - kubectl create secret generic backend --from-literal=username=admin --from-literal=password={{.SECRET}} -n webapp-deployment
-      - kubectl get secret backend -n webapp-deployment -o json | jq -r '.data | keys[]'
+      - kubectl create secret generic backend -n webapp-deployment --from-env-file=.cloudnative-pg.env --dry-run=client -o yaml | kubectl apply -f -
+      - kubectl get secret backend -n webapp-deployment -o jsonpath="{.data}"
   
   01b-deploy-operator:
     desc: Deploy operator

@@ -13,7 +13,7 @@ alloy:
           fieldPath: spec.nodeName
 
     - name: CLUSTER_NAME
-      value: "minikube"
+      value: "example-dev-eastus-aks"
 
     - name: ENVIRONMENT
       value: "development"
