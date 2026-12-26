@@ -22,7 +22,7 @@ tasks:
         - SECRET
     cmds:
       - kubectl create secret generic backend --from-literal=username=admin --from-literal=password={{.SECRET}} -n webapp-deployment
-      - kubectl get secret backend -n webapp-deployment -o json | jq -r '.data | keys[]'
+      - kubectl get secret backend -n webapp-deployment -o go-template='{{range $key, $value := .data}}{{printf "%s\n" $key}}{{end}}'
   
   01b-deploy-operator:
     desc: Deploy operator
