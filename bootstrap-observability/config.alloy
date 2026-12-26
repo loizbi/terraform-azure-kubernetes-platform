@@ -63,10 +63,15 @@ discovery.relabel "kubernetes_logs" {
     target_label = "job"
     replacement  = "kubernetes"
   }
-
+  
   rule {
     target_label = "environment"
-    replacement  = "development"
+    replacement  = sys.env("ENVIRONMENT")
+  }
+  
+  rule {
+  source_labels = ["__meta_kubernetes_namespace"]
+  target_label  = "namespace"
   }
 }
 
@@ -82,13 +87,10 @@ loki.source.kubernetes "pods" {
 // Process and categorize logs
 loki.process "kubernetes_logs" {
 
-  // Parse Kubernetes Container Runtime Interface log format
-  stage.cri {}
-
   // Add static labels
   stage.static_labels {
     values = {
-      cluster = "minikube",
+      cluster = sys.env("CLUSTER_NAME"),
     }
   }
 
@@ -99,7 +101,6 @@ loki.process "kubernetes_logs" {
     stage.static_labels {
       values = {
         log_type = "healthcheck",
-        level    = "info",
       }
     }
   }

@@ -13,19 +13,19 @@ tasks:
     desc: Create namespace
     cmds:
       - kubectl apply -f 01-namespace.yml
-      - kubens grafana-alloy
+
+# Before running this task, copy .grafana-cloud.env.example to
+# .grafana-cloud.env and fill in your Grafana Cloud values.
 
   02-create-secret:
     desc: Create secret
     cmds:
-      - kubectl create secret generic grafana-cloud --from-env-file=.grafana-cloud.env --dry-run=client -o yaml | kubectl apply -f -
-      - kubens grafana-alloy
-      - kubectl get secret grafana-cloud -o json | jq -r '.data | keys[]'
-  
+      - kubectl create secret generic grafana-cloud -n grafana-alloy --from-env-file=.grafana-cloud.env --dry-run=client -o yaml | kubectl apply -f -
+      - kubectl get secret grafana-cloud -n grafana-alloy -o json | jq -r '.data | keys[]'
+
   03-install-grafana-alloy:
     desc: Install Grafana Alloy with Helm
     cmds:
-      - kubens grafana-alloy # Safeguard
       - helm repo add grafana https://grafana.github.io/helm-charts --force-update
       - helm repo update
       - helm upgrade -n grafana-alloy --install alloy grafana/alloy --version 1.16.1 --values alloy-values.yaml --set-file alloy.configMap.content=config.alloy --rollback-on-failure --wait
