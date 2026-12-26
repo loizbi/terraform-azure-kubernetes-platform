@@ -21,7 +21,7 @@ tasks:
     desc: Create secret
     cmds:
       - kubectl create secret generic grafana-cloud -n grafana-alloy --from-env-file=.grafana-cloud.env --dry-run=client -o yaml | kubectl apply -f -
-      - kubectl get secret grafana-cloud -n grafana-alloy -o json | jq -r '.data | keys[]'
+      - kubectl get secret grafana-cloud -n grafana-alloy -o go-template='{{range $key, $value := .data}}{{printf "%s\n" $key}}{{end}}'
 
   03-install-grafana-alloy:
     desc: Install Grafana Alloy with Helm
