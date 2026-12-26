@@ -10,25 +10,25 @@ The CloudNativePG and PHP webapp manifests are sample workload material. Terrafo
 
 - Azure subscription, Azure CLI, and Terraform CLI.
 - `kubectl` and Helm 4 for cluster workloads and observability.
-- An existing Azure SSH public key for the AKS nodes. Set its name and resource group in the cluster variables.
+- An existing Azure SSH public key for the AKS nodes.
 - Grafana Cloud Loki endpoint and credentials for log forwarding.
 - Docker is needed to run the sample webapp locally.
 - Task is optional. Some Taskfile tasks require `kubens` and `grep`. The documented verification steps use `jq`.
 
 ## Create the Terraform State Storage Account
 
-Authenticate to Azure with the CLI. Navigate to `bootstrap-backend/`. For the first deployment, temporarily remove the `backend "azurerm"` block from `main.tf` so Terraform initializes with local state. Set `region`, `environment`, `project`, `storage_container`, and `admin_object_id` in a local `terraform.tfvars` file. The storage account name is built from the project, environment, and region. Choose values that produce a valid, globally unique Azure storage account name.
+Authenticate to Azure with the CLI. The `azurerm` block in `main.tf` must be commented out when creating the storage account for the first time, allowing Terraform to initialize with a local state file. Set `region`, `environment`, `project`, `storage_container`, and `admin_object_id` in the local `terraform.tfvars` file. The storage account name is built from the `project`, `environment`, and `region`. Choose values that produce a valid, globally unique Azure storage account name.
 
 ```sh
 terraform init
 terraform apply
 ```
 
-Restore the Azure backend block and update its resource group, storage account, and container to match the Terraform outputs. Run `terraform init -migrate-state` to copy the local state to Azure. Confirm the migration with `terraform state list`.
+Restore the Azure backend block and update its `resource_group_name`, `storage_account_name`, and `container_name` to match the Terraform outputs. Run `terraform init -migrate-state` to copy the local state to Azure. Confirm the migration with `terraform state list`.
 
 ## Create the AKS Cluster
 
-From `bootstrap-cluster/`, update `backend.tf` with the storage account details and choose a state key distinct from `bootstrap-backend.tfstate`. Set the variables listed in `variables.tf` in a local `terraform.tfvars` file. These include the project, environment, region, node pool name, Linux username, SSH public key reference, administrator object ID, and API server CIDR.
+From `bootstrap-cluster/`, update `backend.tf` with the storage account details and choose a state key distinct from `bootstrap-backend.tfstate`. Set the variables listed in `variables.tf` in the local `terraform.tfvars` file. These include the `project`, `environment`, `region`, `default_node_pool`, `username`, `ssh_public_key_rg`, `admin_object_id` and `admin_ip_cidr`.
 
 ```sh
 terraform init
@@ -47,11 +47,23 @@ From `bootstrap-observability/`, create the namespace:
 kubectl apply -f 01-namespace.yml
 ```
 
-Provide the `grafana-cloud` Secret in that namespace with the Loki URL, username, and token. `.grafana-cloud.env.example` lists the expected environment variables. The Taskfile includes a task that reads them from `.grafana-cloud.env`.
+Create the secret:
+
+Copy `.grafana-cloud.env.example` to `.grafana-cloud.env` and set the variables listed in `grafana-cloud`. These include the `GRAFANA_CLOUD_URL`, `GRAFANA_CLOUD_LOKI_USERNAME` and `GRAFANA_CLOUD_LOKI_TOKEN`.
+
+```sh
+kubectl create secret generic grafana-cloud -n grafana-alloy --from-env-file=.grafana-cloud.env --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Confirm the secret creation:
+
+```
+kubectl get secret grafana-cloud -n grafana-alloy -o go-template='{{range $key, $value := .data}}{{printf "%s\n" $key}}{{end}}'
+```
+
+Install Grafana Alloy:
 
 Before installing Alloy, update `CLUSTER_NAME` and `ENVIRONMENT` in `alloy-values.yaml` to match your deployment. The `config.alloy` file reads them from the environment.
-
-Install Alloy with the repository values and configuration:
 
 ```sh
 helm repo add grafana https://grafana.github.io/helm-charts --force-update
@@ -74,16 +86,21 @@ kubectl apply --server-side -f https://github.com/cloudnative-pg/cloudnative-pg/
 kubectl rollout status deployment/cnpg-controller-manager -n cnpg-system
 ```
 
-Once the namespace is created and the operator is running, create the `backend` Secret in `webapp-deployment` with `username` and `password` keys for the database and frontend. Set `username` to `admin` to match the database owner in the manifest.
+Create the secret:
+
+Copy `.cloudnative-pg.env.example` to `.cloudnative-pg.env` and set the variables listed in `backend`. These include the `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD`.
 
 ```sh
-kubectl create secret generic backend --from-literal=username=admin --from-literal=password=$SECRET -n webapp-deployment
-kubectl get secret backend -n webapp-deployment -o json | jq -r '.data | keys[]'
+kubectl create secret generic backend -n webapp-deployment --from-env-file=.cloudnative-pg.env --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-External Secrets Operator (ESO) is planned for managing this Secret later.
+Confirm the secret creation:
 
-Once the operator is running and the Secret is available, deploy the database cluster, frontend, and service:
+```
+kubectl get secret backend -n webapp-deployment -o go-template='{{range $key, $value := .data}}{{printf "%s\n" $key}}{{end}}'
+```
+
+Deploy the database cluster, frontend, and service:
 
 ```sh
 kubectl apply -f 02-deploy-backend.yml
@@ -94,7 +111,7 @@ kubectl apply -f 04-deploy-service.yml
 kubectl get service -n webapp-deployment
 ```
 
-The frontend connects to the CloudNativePG read-write service. The `LoadBalancer` service in `04-deploy-service.yml` exposes HTTP on port 80. Open its external IP when Azure assigns one. No separate Nginx deployment is needed for this example.
+The frontend connects to the CloudNativePG read-write service. The `LoadBalancer` service in `04-deploy-service.yml` exposes HTTP on port 80. Open its external IP when Azure assigns one.
 
 ## Run the WebApp Locally (Optional)
 
@@ -111,6 +128,24 @@ docker run --rm -p 8080:8080 --env-file /path/to/webapp.env webapp-example:local
 
 Open `http://localhost:8080`. Stop the container with Ctrl+C. The Kubernetes deployment uses the published image specified in `03-deploy-frontend.yml`.
 
-## Destroy Infrastructure
+## Destroy Production Infrastructure
 
-in-progress
+### Destroy State Bucket
+
+**⚠️ Warning:** Back up the Terraform state before proceeding. Destroying the `azurerm` bucket permanently deletes all stored objects and versions, including any state backups.
+
+Navigate to `bootstraps/backend`, comment out the `azurerm` backend configuration in `main.tf` and migrate the state locally:
+```sh
+terraform init -migrate-state
+```
+
+Verify the local state with `terraform state list` before proceeding to destroy the bucket.
+
+In `main.tf`, remove lifecycle `{ prevent_destroy = true }` from the `azurerm_storage_container` and set `force_destroy = true`. This allows Terraform to delete the Storage Container and its object versions.
+Run:
+
+```sh
+terraform init
+terraform apply
+terraform destroy
+```
