@@ -6,6 +6,9 @@ includes:
   aws: 
     taskfile: ../taskfiles/aws.yml
     optional: true
+  azure: 
+    taskfile: ../taskfiles/azure.yml
+    optional: true
   git: 
     taskfile: ../taskfiles/git.yml
     optional: true
