@@ -1,0 +1,16 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: webapp-frontend
+  namespace: webapp-deployment
+spec:
+  parentRefs:
+    - name: public-gateway
+      namespace: cert-manager
+      sectionName: app-https
+  hostnames:
+    - webapp-example.logiwan.com
+  rules:
+    - backendRefs:
+        - name: webapp-frontend-service
+          port: 80

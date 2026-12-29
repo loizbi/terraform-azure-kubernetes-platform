@@ -1,0 +1,28 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: webapp-tls
+  namespace: webapp-deployment
+spec:
+  secretName: webapp-tls-secret
+  issuerRef:
+    name: logiwan-letsencrypt-prod
+    kind: ClusterIssuer
+    group: cert-manager.io
+  dnsNames:
+    - webapp-example.logiwan.com
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-public-gateway-tls
+  namespace: webapp-deployment
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: cert-manager
+  to:
+    - group: ""
+      kind: Secret
+      name: webapp-tls-secret

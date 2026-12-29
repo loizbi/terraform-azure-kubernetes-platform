@@ -4,24 +4,44 @@ version: '3'
 
 tasks:
   default:
-    desc: cert-manager Tasks
+    internal: false
+    desc: Traefik & cert-manager Tasks
     cmds:
       - task --list-all --sort none
+  
+  01-namespace:
+    desc: Create cert-manager namespace
+    cmds:
+      - kubectl apply -f 01-namespace.yml
 
-  01-install:
+  01a-install-gateway-api:
+    desc: Install Gateway API CRDs
+    cmds:
+      - kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
+      - kubectl get crd gateways.gateway.networking.k8s.io
+
+  01b-install-traefik:
+    desc: Install Traefik with Gateway API
+    cmds:
+      - helm repo add traefik https://traefik.github.io/charts --force-update
+      - helm repo update traefik
+      - helm upgrade --install traefik traefik/traefik --version 43.4.0 --namespace traefik-system --create-namespace --set providers.kubernetesGateway.enabled=true --set gateway.listeners.web.namespacePolicy.from=All --wait
+      - kubectl get gatewayclass traefik
+
+  01c-deploy-operator:
     desc: Install cert-manager and its CRDs
     cmds:
-      - helm install cert-manager -n cert-manager oci://quay.io/jetstack/charts/cert-manager --create-namespace --version v1.22.0 --set crds.enabled=true
+      - helm upgrade --install cert-manager -n cert-manager oci://quay.io/jetstack/charts/cert-manager --create-namespace --version v1.22.0 --set crds.enabled=true --set config.gatewayAPI.enabled=true
       - kubectl rollout status -n cert-manager deployment/cert-manager
       - kubectl rollout status -n cert-manager deployment/cert-manager-webhook
       - kubectl rollout status -n cert-manager deployment/cert-manager-cainjector
   
-  02-deploy-gateway:
-    desc: Deploy cert-manager gateway
+  02-deploy-traefik:
+    desc: Deploy Traefik gateway
     cmds:
-      - kubectl apply -f 02-deploy-gateway.yaml
+      - kubectl apply -f 02-deploy-gateway.yml
 
-  03-deploy-cert-manager:
-    desc: Deploy cert-manager
+  03-deploy-cluster-issuer:
+    desc: Deploy ClusterIssuer
     cmds:
-      - kubectl apply -f 03-deploy-cert-manager.yaml
+      - kubectl apply -f 03-deploy-cluster-issuer.yml

@@ -25,7 +25,7 @@ tasks:
     desc: Deploy operator
     cmds:
       - kubectl apply --server-side -f https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v1.30.2/cnpg-1.30.2.yaml
-      - kubectl get crd | grep postgresql.cnpg.io
+      - kubectl get crd
       - kubectl get deploy -n cnpg-system cnpg-controller-manager
 
   02-deploy-backend:
@@ -46,4 +46,20 @@ tasks:
       - kubectl apply -f 04-deploy-service.yml
       - kubens webapp-deployment
       - kubectl get services -o wide
+
+  05-certificate:
+    desc: Request webapp TLS certificate
+    cmds:
+      - kubectl apply -f 05-certificate.yml
+      - kubens webapp-deployment
+      - kubectl get certificates -o wide
+
+  06-https-route:
+    desc: Deploy HTTPS route
+    cmds:
+      - kubectl apply -f 06-https-route.yml
+      - kubens webapp-deployment
+      - kubectl get httproutes -o wide
+      - curl -I https://webapp-example.logiwan.com
+
 

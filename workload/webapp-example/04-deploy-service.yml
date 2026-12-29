@@ -6,7 +6,7 @@ metadata:
   labels:
     app: webapp-frontend
 spec:
-  type: LoadBalancer
+  type: ClusterIP
   selector:
     app: webapp-frontend
   ports:
