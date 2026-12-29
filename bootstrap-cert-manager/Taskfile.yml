@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+tasks:
+  default:
+    desc: cert-manager Tasks
+    cmds:
+      - task --list-all --sort none
+
+  01-install:
+    desc: Install cert-manager and its CRDs
+    cmds:
+      - helm install cert-manager -n cert-manager oci://quay.io/jetstack/charts/cert-manager --create-namespace --version v1.22.0 --set crds.enabled=true
+      - kubectl rollout status -n cert-manager deployment/cert-manager
+      - kubectl rollout status -n cert-manager deployment/cert-manager-webhook
+      - kubectl rollout status -n cert-manager deployment/cert-manager-cainjector
+  
+  02-deploy-gateway:
+    desc: Deploy cert-manager gateway
+    cmds:
+      - kubectl apply -f 02-deploy-gateway.yaml
+
+  03-deploy-cert-manager:
+    desc: Deploy cert-manager
+    cmds:
+      - kubectl apply -f 03-deploy-cert-manager.yaml
