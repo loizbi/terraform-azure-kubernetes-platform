@@ -107,8 +107,8 @@ resource "azurerm_kubernetes_cluster" "aks-cluster" {
     name                 = var.default_node_pool
     vm_size              = "standard_d2alds_v6"
     auto_scaling_enabled = true
-    min_count            = 1
-    max_count            = 2
+    min_count            = 2
+    max_count            = 3
     os_disk_size_gb      = 30
     vnet_subnet_id       = azurerm_subnet.aks-subnet.id
 
