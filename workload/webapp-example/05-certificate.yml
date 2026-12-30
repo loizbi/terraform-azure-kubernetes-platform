@@ -6,7 +6,7 @@ metadata:
 spec:
   secretName: webapp-tls-secret
   issuerRef:
-    name: logiwan-letsencrypt-prod
+    name: letsencrypt-prod
     kind: ClusterIssuer
     group: cert-manager.io
   dnsNames:
