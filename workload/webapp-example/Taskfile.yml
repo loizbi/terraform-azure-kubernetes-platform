@@ -60,6 +60,8 @@ tasks:
       - kubectl apply -f 06-https-route.yml
       - kubens webapp-deployment
       - kubectl get httproutes -o wide
+      
+  07-checks:
+    desc: Check various resources
+    cmds:
       - curl -I https://webapp-example.logiwan.com
-
-
