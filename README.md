@@ -1,10 +1,10 @@
 # Terraform Azure Kubernetes Platform
 
-This repository demonstrates an Azure Kubernetes platform with Terraform bootstrapping the Azure Storage backend and an AKS cluster. The cluster uses Azure CNI Overlay, a user assigned identity, and workload identity. Grafana Alloy collects Kubernetes container logs and forwards them to Grafana Cloud Loki.
+This repository demonstrates an Azure Kubernetes platform with Terraform bootstrapping the Azure Storage backend and an AKS cluster. The cluster uses Azure CNI Overlay, a user assigned identity, and workload identity. Traefik and the Kubernetes Gateway API provide external traffic routing, with cert-manager managing TLS certificates. Grafana Alloy collects Kubernetes container logs and forwards them to Grafana Cloud Loki.
 
 The CloudNativePG and PHP webapp manifests are sample workload material. Terraform provisions the platform, while the workload and observability components are deployed separately.
 
-**Technologies:** Terraform · Azure (AKS, Storage, Virtual Network, Microsoft Entra ID) · Kubernetes · Helm · Grafana Alloy · CloudNativePG · Docker
+**Technologies:** Terraform · Azure (AKS, Storage, Virtual Network, Microsoft Entra ID) · Kubernetes · Helm · Gateway API · Traefik · cert-manager · Grafana Alloy · CloudNativePG · Docker
 
 ## Requirements
 
@@ -13,7 +13,7 @@ The CloudNativePG and PHP webapp manifests are sample workload material. Terrafo
 - An existing Azure SSH public key for the AKS nodes.
 - Grafana Cloud Loki endpoint and credentials for log forwarding.
 - Docker is needed to run the sample webapp locally.
-- Task is optional. Some Taskfile tasks require `kubens` and `grep`.
+- Task is optional. Some Taskfile tasks require `kubens`.
 
 ## Create the Terraform State Storage Account
 
@@ -51,7 +51,72 @@ az aks get-credentials --resource-group <resource_group_name> --name <kubernetes
 kubectl get nodes
 ```
 
-## Configure Grafana Alloy (Optional)
+## Prerequisites
+Before configuring the gateway and webapp, replace `<DNS_NAME>` with your fully
+qualified domain in the following files:
+`bootstrap-gateway/02-deploy-public-gateway.yml`, `workload/webapp-example/05-certificate.yml` and `workload/webapp-example/06-https-route.yml`.
+
+In `bootstrap-gateway/03-deploy-cluster-issuer.yml`, replace the ACME email with an
+address you monitor.
+
+## Configure Traefik and TLS
+
+Traefik exposes the cluster through a public LoadBalancer and routes traffic using the Kubernetes Gateway API. cert-manager requests and renews the webapp TLS certificate from Let's Encrypt.
+
+The commands for this component are also listed in `bootstrap-gateway/Taskfile.yml`.
+From that directory, run `task` to see the available tasks.
+
+### From `bootstrap-gateway/`, create the namespaces:
+
+```sh
+kubectl apply -f 01-namespace.yml
+```
+
+### Install and verify the Gateway API CRDs:
+
+```sh
+kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml
+kubectl get crd gateways.gateway.networking.k8s.io
+```
+
+### Install Traefik with Gateway API:
+
+```sh
+helm repo add traefik https://traefik.github.io/charts --force-update
+helm repo update traefik
+helm upgrade --install traefik traefik/traefik --version 43.4.0 --namespace traefik-system --create-namespace --values traefik-values.yaml --set providers.kubernetesGateway.enabled=true --set gateway.enabled=false --set gatewayClass.enabled=false --wait
+```
+
+### Create the DNS record
+
+After Traefik is installed, get its LoadBalancer IP and create an Azure DNS A record for `<DNS_NAME>` pointing to that IP.
+
+```sh
+kubectl get service traefik -n traefik-system
+```
+
+### Install cert-manager and its CRDs:
+
+```sh
+helm upgrade --install cert-manager -n cert-manager oci://quay.io/jetstack/charts/cert-manager --create-namespace --version v1.22.0 --set crds.enabled=true --set config.gatewayAPI.enabled=true
+kubectl rollout status -n cert-manager deployment/cert-manager
+kubectl rollout status -n cert-manager deployment/cert-manager-webhook
+kubectl rollout status -n cert-manager deployment/cert-manager-cainjector
+```
+
+### Deploy the Public Gateway:
+
+```sh
+kubectl apply -f 02-deploy-public-gateway.yml
+```
+
+### Deploy the Cluster Issuer
+
+```sh
+kubectl apply -f 03-deploy-cluster-issuer.yml
+```
+
+## Optional: Configure Grafana Alloy
 
 Azure provides AKS dashboards in the portal automatically. Grafana Alloy is optional and forwards cluster logs to Grafana Cloud Loki.
 
@@ -90,7 +155,7 @@ helm upgrade -n grafana-alloy --install alloy grafana/alloy --version 1.16.1 \
 
 Alloy runs as a DaemonSet and sends pod logs to Loki. `config.alloy` assigns service labels from Kubernetes metadata and marks webapp requests to `/ready.php` as health checks.
 
-### Get Grafana Alloy:
+### Verify Grafana Alloy:
 
 ```sh
 kubectl get daemonset -n grafana-alloy
@@ -145,7 +210,7 @@ kubectl get pods -n webapp-deployment -L cnpg.io/cluster,role
 Replace `<POD_NAME>` with the primary database pod name shown by the previous command.
 
 ```sh
-kubectl exec -it <POD_NAME> --  psql -h 127.0.0.1 -U admin -d webapp -W -c "SELECT version();"
+kubectl exec -n webapp-deployment -it <POD_NAME> --  psql -h 127.0.0.1 -U admin -d webapp -W -c "SELECT version();"
 ```
 
 ### Deploy the frontend and the service:
@@ -155,9 +220,15 @@ kubectl apply -f 03-deploy-frontend.yml
 kubectl rollout status deployment/webapp-frontend -n webapp-deployment
 kubectl apply -f 04-deploy-service.yml
 kubectl get service -n webapp-deployment
+
+kubectl apply -f 05-certificate.yml
+kubectl get certificates -n webapp-deployment
+kubectl apply -f 06-https-route.yml
+kubectl get httproutes -n webapp-deployment
+curl -I https://<DNS_NAME>
 ```
 
-The frontend connects to the CloudNativePG read-write service. The `LoadBalancer` service in `04-deploy-service.yml` exposes HTTP on port 80. Open its external IP when Azure assigns one.
+The frontend connects to the CloudNativePG read-write service. The `ClusterIP` Service in `04-deploy-service.yml` exposes the frontend on port `80` and forwards traffic to port `8080`. Traefik routes HTTPS traffic to this Service, while cert-manager manages the TLS certificate.
 
 ## Run the WebApp Locally (Optional)
 
@@ -176,15 +247,30 @@ Open `http://localhost:8080`. Stop the container with Ctrl+C. The Kubernetes dep
 
 ## Destroy Infrastructure
 
-### Remove the WebApp and Grafana Alloy
+Use these optional steps if you want to remove these components while keeping the AKS cluster. Destroying the AKS cluster removes them as well.
+
+### Optional: Remove the WebApp and Grafana Alloy
 
 From `workload/webapp-example/`, remove the webapp resources and uninstall Alloy:
 
 ```sh
+kubectl delete -f 06-https-route.yml
+kubectl delete -f 05-certificate.yml
 kubectl delete -f 04-deploy-service.yml
 kubectl delete -f 03-deploy-frontend.yml
 kubectl delete -f 02-deploy-backend.yml
 helm uninstall alloy -n grafana-alloy
+```
+
+### Optional: Remove Traefik and cert-manager
+
+From `bootstrap-gateway/`, delete the Gateway resources and uninstall the Helm releases:
+
+```sh
+kubectl delete -f 03-deploy-cluster-issuer.yml
+kubectl delete -f 02-deploy-public-gateway.yml
+helm uninstall cert-manager -n cert-manager
+helm uninstall traefik -n traefik-system
 ```
 
 ### Destroy the AKS Cluster
