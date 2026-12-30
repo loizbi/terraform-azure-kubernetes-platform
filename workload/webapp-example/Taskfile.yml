@@ -41,7 +41,7 @@ tasks:
       - kubectl rollout status deployment/webapp-frontend
 
   04-deploy-service:
-    desc: Deploy service
+    desc: Deploy internal frontend service
     cmds:
       - kubectl apply -f 04-deploy-service.yml
       - kubens webapp-deployment
