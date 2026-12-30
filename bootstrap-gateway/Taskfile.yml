@@ -27,7 +27,7 @@ tasks:
       - helm repo update traefik
       - helm upgrade --install traefik traefik/traefik --version 43.4.0 --namespace traefik-system --create-namespace --values traefik-values.yaml --set providers.kubernetesGateway.enabled=true --set gateway.enabled=false --set gatewayClass.enabled=false --wait
 
-  01c-deploy-operator:
+  01c-install-cert-manager:
     desc: Install cert-manager and its CRDs
     cmds:
       - helm upgrade --install cert-manager -n cert-manager oci://quay.io/jetstack/charts/cert-manager --create-namespace --version v1.22.0 --set crds.enabled=true --set config.gatewayAPI.enabled=true
@@ -35,10 +35,10 @@ tasks:
       - kubectl rollout status -n cert-manager deployment/cert-manager-webhook
       - kubectl rollout status -n cert-manager deployment/cert-manager-cainjector
   
-  02-deploy-traefik:
-    desc: Deploy Traefik gateway
+  02-deploy-public-gateway:
+    desc: Deploy Traefik GatewayClass and public Gateway
     cmds:
-      - kubectl apply -f 02-deploy-gateway.yml
+      - kubectl apply -f 02-deploy-public-gateway.yml
 
   03-deploy-cluster-issuer:
     desc: Deploy ClusterIssuer
