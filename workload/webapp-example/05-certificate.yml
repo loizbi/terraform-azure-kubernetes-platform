@@ -21,7 +21,7 @@ spec:
   from:
     - group: gateway.networking.k8s.io
       kind: Gateway
-      namespace: cert-manager
+      namespace: gateway-system
   to:
     - group: ""
       kind: Secret

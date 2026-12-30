@@ -6,7 +6,7 @@ metadata:
 spec:
   parentRefs:
     - name: public-gateway
-      namespace: cert-manager
+      namespace: gateway-system
       sectionName: app-https
   hostnames:
     - webapp-example.logiwan.com
